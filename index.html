@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registro de Evidencia Positiva PRO</title>
+
+<link rel="manifest" href="manifest.json">
+
+<style>
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #f8fafc 0%, #e7e5e4 100%);
+    padding: 20px;
+    margin: 0;
+}
+.container { max-width: 800px; margin: auto; }
+.card {
+    background: white;
+    padding: 24px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 5px rgba(0,0,0,0.08);
+}
+h1 { margin-top: 0; }
+textarea, input[type="date"] {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 16px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+}
+button {
+    width: 100%;
+    padding: 14px;
+    border-radius: 8px;
+    border: none;
+    background: #44403c;
+    color: white;
+    font-size: 16px;
+}
+button:active { background: #1c1917; }
+.evidencia-item {
+    background: #fafaf9;
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+}
+.contador {
+    text-align: center;
+    padding: 16px;
+    background: #f0fdf4;
+    border-radius: 12px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="card">
+<h1>Registro de Evidencia Positiva PRO</h1>
+<p>Refuerza tu identidad con evidencia diaria.</p>
+
+<input type="date" id="fecha">
+<textarea id="texto" placeholder="¿Qué lograste hoy?"></textarea>
+<button onclick="agregar()">➕ Agregar Evidencia</button>
+</div>
+
+<div id="lista"></div>
+<div id="contador"></div>
+
+<div class="card">
+<button onclick="exportar()">📤 Exportar Backup</button>
+<button onclick="importar()">📥 Importar Backup</button>
+<button onclick="limpiar()">🗑️ Borrar Todo</button>
+</div>
+
+</div>
+
+<script>
+document.getElementById('fecha').value = new Date().toISOString().split('T')[0];
+mostrar();
+
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('service-worker.js');
+}
+
+function agregar() {
+    const fecha = document.getElementById('fecha').value;
+    const texto = document.getElementById('texto').value.trim();
+    if (!fecha || !texto) return alert("Completa todos los campos");
+
+    const datos = JSON.parse(localStorage.getItem('evidencias') || '[]');
+    datos.push({ id: Date.now(), fecha, texto });
+    localStorage.setItem('evidencias', JSON.stringify(datos));
+    document.getElementById('texto').value = '';
+    mostrar();
+}
+
+function mostrar() {
+    const datos = JSON.parse(localStorage.getItem('evidencias') || '[]');
+    const lista = document.getElementById('lista');
+    lista.innerHTML = '';
+
+    datos.sort((a,b)=> new Date(b.fecha)-new Date(a.fecha));
+
+    datos.forEach(e=>{
+        lista.innerHTML += `<div class="evidencia-item">
+        <strong>${e.fecha}</strong><br>${e.texto}
+        </div>`;
+    });
+
+    document.getElementById('contador').innerHTML =
+        `<div class="contador">🎉 Total de evidencias: ${datos.length}</div>`;
+}
+
+function exportar() {
+    const datos = localStorage.getItem('evidencias');
+    const blob = new Blob([datos], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "backup_evidencias.json";
+    a.click();
+}
+
+function importar() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "application/json";
+    input.onchange = e => {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = () => {
+            localStorage.setItem('evidencias', reader.result);
+            mostrar();
+        };
+        reader.readAsText(file);
+    };
+    input.click();
+}
+
+function limpiar() {
+    if (confirm("¿Borrar todas las evidencias?")) {
+        localStorage.removeItem('evidencias');
+        mostrar();
+    }
+}
+
+// Notificación diaria simple
+setTimeout(()=>{
+    if (Notification.permission !== "granted") {
+        Notification.requestPermission();
+    } else {
+        new Notification("¿Qué lograste hoy? 💪");
+    }
+}, 5000);
+</script>
+
+</body>
+</html>
